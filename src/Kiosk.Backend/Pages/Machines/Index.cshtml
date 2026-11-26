@@ -1,0 +1,23 @@
+@page
+@model Kiosk.Backend.Pages.Machines.IndexModel
+@{ ViewData["Title"] = "PCs"; }
+<h1>PCs (machine registry)</h1>
+<div class="toolbar"><a class="btn" asp-page="Edit">Register PC</a></div>
+<div class="table-wrap"><table>
+  <tr><th>Name</th><th>Location</th><th>Default profile</th><th>Status</th><th>Last seen</th><th>Agent</th><th></th></tr>
+  @foreach (var m in Model.Machines)
+  {
+    var online = m.LastSeenAt > DateTimeOffset.UtcNow.AddMinutes(-3);
+    <tr>
+      <td>@m.Name</td>
+      <td>@m.Location</td>
+      <td>@m.DefaultProfile?.Label
+        @if (m.DefaultProfile is not null && m.DefaultProfile.RestrictionLevel < Model.MaxLevel) { <span class="tag bad" title="Not the most-restrictive profile">not strictest</span> }
+      </td>
+      <td>@if (!m.Enabled) { <span class="tag bad">disabled</span> } else if (online) { <span class="tag ok">online</span> } else { <span class="tag">offline</span> }</td>
+      <td>@Fmt.Ago(m.LastSeenAt)</td>
+      <td class="muted">@m.AgentVersion</td>
+      <td><a asp-page="Edit" asp-route-id="@m.Id">Edit</a></td>
+    </tr>
+  }
+</table></div>

@@ -1,0 +1,26 @@
+<Window x:Class="Kiosk.Client.LockWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Sign in" WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Fg}">
+  <Grid>
+    <Border Background="{StaticResource Panel}" CornerRadius="10" Padding="40,32" Width="440"
+            HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel>
+        <TextBlock x:Name="CafeTitle" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource Fg}" Margin="0,0,0,4"/>
+        <TextBlock Text="Sign in with the username and password from the front desk." TextWrapping="Wrap"
+                   Foreground="{StaticResource Muted}" FontSize="14" Margin="0,0,0,24"/>
+        <StackPanel x:Name="Form">
+          <TextBlock Text="Username" Foreground="{StaticResource Muted}"/>
+          <TextBox x:Name="UserBox" />
+          <TextBlock Text="Password" Foreground="{StaticResource Muted}"/>
+          <PasswordBox x:Name="PassBox" />
+          <Button x:Name="SignInButton" Content="Sign in" IsDefault="True" Click="OnSignIn" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
+        </StackPanel>
+        <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="15" Margin="0,18,0,0" Foreground="{StaticResource Warn}"/>
+      </StackPanel>
+    </Border>
+    <TextBlock Text="This computer is filtered. Activity is logged." Foreground="{StaticResource Muted}"
+               HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"/>
+  </Grid>
+</Window>

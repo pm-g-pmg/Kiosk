@@ -1,0 +1,15 @@
+@page
+@model Kiosk.Backend.Pages.Sessions.IndexModel
+@{ ViewData["Title"] = "Sessions"; }
+<h1>Session log</h1>
+<form method="get" class="toolbar">
+  <div><label>Patron username</label><input type="text" name="patron" value="@Model.PatronFilter" /></div>
+  <div><label>PC</label>
+    <select name="machineId"><option value="">All</option>
+      @foreach (var m in Model.MachineList) { <option value="@m.Id" selected="@(Model.MachineId == m.Id)">@m.Name</option> }
+    </select></div>
+  <div><label><input type="checkbox" name="openOnly" value="true" checked="@Model.OpenOnly" /> Open only</label></div>
+  <button class="secondary">Filter</button>
+</form>
+<partial name="_SessionTable" model="Model.Rows" />
+<p class="muted">Showing the latest @Model.Rows.Count sessions.</p>

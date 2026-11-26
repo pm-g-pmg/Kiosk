@@ -1,0 +1,22 @@
+@page
+@model Kiosk.Backend.Pages.Profiles.IndexModel
+@{ ViewData["Title"] = "Filter profiles"; }
+<h1>Techloq filtering profiles</h1>
+<p class="muted">Each profile is a Techloq account. Passwords are encrypted at rest and are never shown again after saving.
+  Patrons are assigned a profile on the Patrons page; each PC has a default (most-restrictive) profile.</p>
+<div class="toolbar"><a class="btn" asp-page="Edit">Add profile</a></div>
+<div class="table-wrap"><table>
+  <tr><th>Label</th><th>Techloq user</th><th>Restriction level</th><th>Patrons</th><th>Default on PCs</th><th>Notes</th><th></th></tr>
+  @foreach (var p in Model.Rows)
+  {
+    <tr>
+      <td>@p.Profile.Label</td>
+      <td>@p.Profile.TechloqUserName</td>
+      <td>@p.Profile.RestrictionLevel</td>
+      <td>@p.PatronCount</td>
+      <td>@p.MachineCount</td>
+      <td class="muted">@p.Profile.Notes</td>
+      <td><a asp-page="Edit" asp-route-id="@p.Profile.Id">Edit</a></td>
+    </tr>
+  }
+</table></div>

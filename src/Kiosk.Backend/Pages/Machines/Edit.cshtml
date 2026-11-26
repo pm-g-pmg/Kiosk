@@ -1,0 +1,40 @@
+@page "{id:int?}"
+@model Kiosk.Backend.Pages.Machines.EditModel
+@{ ViewData["Title"] = Model.IsNew ? "Register PC" : "Edit PC"; }
+<h1>@ViewData["Title"]</h1>
+@if (Model.NewKey is not null)
+{
+  <div class="card mb">
+    <h2>Machine key — copy it now</h2>
+    <p>This is shown <b>once</b>. Enter it when running <code>install-agent.ps1</code> on the PC. It is stored only as a hash here.</p>
+    <div class="secret">@Model.NewKey</div>
+  </div>
+}
+<form method="post" class="card">
+  <div asp-validation-summary="All" class="err"></div>
+  <label asp-for="Input.Name">Name</label>
+  <input type="text" asp-for="Input.Name" placeholder="e.g. PC-07" />
+  <label asp-for="Input.Location">Location</label>
+  <input type="text" asp-for="Input.Location" />
+  <label asp-for="Input.DefaultProfileId">Default (signed-out) profile</label>
+  <select asp-for="Input.DefaultProfileId" asp-items="Model.ProfileOptions"></select>
+  <div class="hint">Applied whenever nobody is signed in, after timeouts, crashes and reboots. Use the most-restrictive profile.</div>
+  <label><input type="checkbox" asp-for="Input.Enabled" /> Enabled</label>
+  <div class="hint">A disabled PC can't sign anyone in; it stays on its default profile.</div>
+  <div class="actions">
+    <button>Save</button>
+    <a class="btn secondary" asp-page="Index">Back</a>
+  </div>
+</form>
+@if (!Model.IsNew)
+{
+  <div class="card mt">
+    <form method="post" asp-page-handler="RotateKey" class="inline">
+      <button class="secondary">Issue new machine key</button>
+    </form>
+    <form method="post" asp-page-handler="Delete" class="inline">
+      <button class="danger">Delete PC</button>
+    </form>
+    <p class="muted">A new key immediately invalidates the old one; reinstall/reconfigure the agent with it. PCs with session history can't be deleted — disable them instead.</p>
+  </div>
+}

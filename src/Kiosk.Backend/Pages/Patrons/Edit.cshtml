@@ -1,0 +1,44 @@
+@page "{id:int?}"
+@model Kiosk.Backend.Pages.Patrons.EditModel
+@{ ViewData["Title"] = Model.IsNew ? "Add patron" : "Edit patron"; }
+<h1>@ViewData["Title"]</h1>
+<form method="post" class="card">
+  <div asp-validation-summary="All" class="err"></div>
+  <label asp-for="Input.DisplayName">Display name</label>
+  <input type="text" asp-for="Input.DisplayName" />
+  <label asp-for="Input.Username">Café username</label>
+  <input type="text" asp-for="Input.Username" autocomplete="off" />
+  <div class="hint">Letters, digits, dot, dash, underscore. Case-insensitive.</div>
+  <label asp-for="Input.Password">@(Model.IsNew ? "Password" : "New password")</label>
+  <input type="password" asp-for="Input.Password" autocomplete="new-password" />
+  <div class="hint">@(Model.IsNew ? "At least 6 characters." : "Leave blank to keep the current password.")</div>
+  <label asp-for="Input.ProfileId">Techloq filtering profile</label>
+  <select asp-for="Input.ProfileId" asp-items="Model.ProfileOptions">
+    <option value="">— none (patron cannot sign in) —</option>
+  </select>
+  <div class="hint">Only operators can set this. Changing it ends the patron's current session.</div>
+  <label asp-for="Input.Status">Status</label>
+  <select asp-for="Input.Status" asp-items="Html.GetEnumSelectList<PatronStatus>()"></select>
+  <label asp-for="Input.MaxSessionMinutes">Session time limit (minutes)</label>
+  <input type="number" asp-for="Input.MaxSessionMinutes" min="1" max="1440" />
+  <div class="hint">Blank = default (@Model.DefaultMinutes min).</div>
+  <label asp-for="Input.Notes">Notes</label>
+  <textarea asp-for="Input.Notes" rows="2"></textarea>
+  <div class="actions">
+    <button>Save</button>
+    <a class="btn secondary" asp-page="Index">Cancel</a>
+  </div>
+</form>
+@if (!Model.IsNew)
+{
+  <div class="card mt">
+    @if (Model.LockedOut)
+    {
+      <form method="post" asp-page-handler="Unlock" class="inline"><button class="secondary">Clear sign-in lockout</button></form>
+    }
+    <form method="post" asp-page-handler="Delete" class="inline">
+      <button class="danger">Delete patron</button>
+    </form>
+    <p class="muted">Deleting keeps their session history (by username) in the log. Prefer “Disabled” to keep the account.</p>
+  </div>
+}

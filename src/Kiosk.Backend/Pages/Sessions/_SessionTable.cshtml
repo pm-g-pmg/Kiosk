@@ -1,0 +1,32 @@
+@model List<SessionLog>
+<div class="table-wrap"><table>
+  <tr><th>Patron</th><th>PC</th><th>Profile applied</th><th>Signed in</th><th>Signed out</th><th>Switch</th><th>End reason / error</th><th></th></tr>
+  @if (Model.Count == 0) { <tr><td colspan="8" class="muted">None.</td></tr> }
+  @foreach (var s in Model)
+  {
+    <tr>
+      <td>@s.PatronUsername</td>
+      <td>@s.Machine?.Name</td>
+      <td>@s.ProfileLabel</td>
+      <td>@Fmt.When(s.StartedAt)</td>
+      <td>@(s.EndedAt is null ? $"until {Fmt.When(s.ExpiresAt)}" : Fmt.When(s.EndedAt))</td>
+      <td>@switch (s.SwitchResult)
+        {
+          case SwitchResult.Succeeded: <span class="tag ok">ok</span> break;
+          case SwitchResult.Failed: <span class="tag bad">failed</span> break;
+          default: <span class="tag">pending</span> break;
+        }</td>
+      <td>@s.EndReason @if (s.Error is not null) { <div class="err">@s.Error</div> }</td>
+      <td>
+        @if (s.EndedAt is null && !s.EndRequested)
+        {
+          <form method="post" action="/Sessions?handler=ForceEnd&id=@s.Id" class="inline">
+            @Html.AntiForgeryToken()
+            <button class="secondary">Sign out</button>
+          </form>
+        }
+        else if (s.EndedAt is null) { <span class="muted">ending…</span> }
+      </td>
+    </tr>
+  }
+</table></div>

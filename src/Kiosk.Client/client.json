@@ -1,0 +1,6 @@
+{
+  "CafeName": "Internet Café",
+  "Launchers": [
+    { "Label": "Web browser", "Path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "Arguments": "--no-first-run" }
+  ]
+}

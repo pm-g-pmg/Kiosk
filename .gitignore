@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+.vs/
+*.db
+*.db-shm
+*.db-wal
+keys/
+publish/
+TestResults/
+appsettings.Local.json

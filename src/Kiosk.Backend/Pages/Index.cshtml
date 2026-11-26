@@ -1,0 +1,16 @@
+@page
+@model IndexModel
+@{ ViewData["Title"] = "Dashboard"; }
+<h1>Dashboard</h1>
+<div class="stats">
+  <div class="stat"><b>@Model.ActiveSessions.Count</b>signed in now</div>
+  <div class="stat"><b>@Model.MachinesOnline / @Model.MachinesTotal</b>PCs online</div>
+  <div class="stat"><b>@Model.PatronCount</b>patrons</div>
+  <div class="stat"><b>@Model.FailedToday</b>failed sign-ins (24 h)</div>
+</div>
+@if (Model.Warnings.Count > 0)
+{
+  <div class="flash error">@foreach (var w in Model.Warnings) { <div>@w</div> }</div>
+}
+<h2>Signed in now</h2>
+<partial name="Sessions/_SessionTable" model="Model.ActiveSessions" />

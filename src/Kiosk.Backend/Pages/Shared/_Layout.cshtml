@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@ViewData["Title"] · Café Kiosk Admin</title>
+  <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
+</head>
+<body>
+@if (User.Identity?.IsAuthenticated == true)
+{
+  <nav class="top">
+    <span class="brand">Café Kiosk</span>
+    <a asp-page="/Index">Dashboard</a>
+    <a asp-page="/Patrons/Index">Patrons</a>
+    <a asp-page="/Profiles/Index">Filter profiles</a>
+    <a asp-page="/Machines/Index">PCs</a>
+    <a asp-page="/Sessions/Index">Sessions</a>
+    <a asp-page="/Audit/Index">Audit log</a>
+    <a asp-page="/Admins/Index">Admins</a>
+    <form method="post" asp-page="/Logout" class="inline right">
+      <span class="muted">@User.Identity!.Name</span>
+      <button class="link">Sign out</button>
+    </form>
+  </nav>
+}
+<main>
+  @if (TempData["Flash"] is string flash) { <div class="flash">@flash</div> }
+  @if (TempData["Error"] is string err) { <div class="flash error">@err</div> }
+  @RenderBody()
+</main>
+</body>
+</html>

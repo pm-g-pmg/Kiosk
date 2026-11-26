@@ -1,0 +1,30 @@
+@page "{id:int?}"
+@model Kiosk.Backend.Pages.Profiles.EditModel
+@{ ViewData["Title"] = Model.IsNew ? "Add profile" : "Edit profile"; }
+<h1>@ViewData["Title"]</h1>
+<form method="post" class="card">
+  <div asp-validation-summary="All" class="err"></div>
+  <label asp-for="Input.Label">Label</label>
+  <input type="text" asp-for="Input.Label" placeholder="e.g. Strict (default), Adult standard" />
+  <label asp-for="Input.TechloqUserName">Techloq profile username</label>
+  <input type="text" asp-for="Input.TechloqUserName" autocomplete="off" />
+  <label asp-for="Input.Password">Techloq profile password</label>
+  <input type="password" asp-for="Input.Password" autocomplete="new-password" />
+  <div class="hint">@(Model.IsNew ? "Required." : "Leave blank to keep the current password. The stored password is never displayed.")</div>
+  <label asp-for="Input.RestrictionLevel">Restriction level</label>
+  <input type="number" asp-for="Input.RestrictionLevel" />
+  <div class="hint">Higher = more restrictive. Informational; used to sort and to warn if a PC's default isn't the strictest.</div>
+  <label asp-for="Input.Notes">Notes</label>
+  <textarea asp-for="Input.Notes" rows="2"></textarea>
+  <div class="actions">
+    <button>Save</button>
+    <a class="btn secondary" asp-page="Index">Cancel</a>
+  </div>
+</form>
+@if (!Model.IsNew)
+{
+  <form method="post" asp-page-handler="Delete" class="card mt">
+    <p class="muted">A profile can only be deleted when no patron or PC uses it.</p>
+    <button class="danger">Delete profile</button>
+  </form>
+}

@@ -1,0 +1,27 @@
+@page
+@model Kiosk.Backend.Pages.Admins.IndexModel
+@{ ViewData["Title"] = "Admins"; }
+<h1>Operators (admin accounts)</h1>
+<table>
+  <tr><th>Username</th><th>Created</th><th></th></tr>
+  @foreach (var a in Model.Admins)
+  {
+    <tr><td>@a.Username</td><td>@Fmt.When(a.CreatedAt)</td>
+      <td>@if (a.Username != User.Identity!.Name) {
+        <form method="post" asp-page-handler="Delete" asp-route-id="@a.Id" class="inline"><button class="danger">Remove</button></form> }</td></tr>
+  }
+</table>
+<h2>Add operator</h2>
+<form method="post" asp-page-handler="Add" class="card">
+  <div asp-validation-summary="All" class="err"></div>
+  <label>Username</label><input type="text" asp-for="NewUsername" autocomplete="off" />
+  <label>Password</label><input type="password" asp-for="NewPassword" autocomplete="new-password" />
+  <div class="hint">At least 12 characters.</div>
+  <div class="actions"><button>Add</button></div>
+</form>
+<h2>Change my password</h2>
+<form method="post" asp-page-handler="ChangePassword" class="card">
+  <label>Current password</label><input type="password" asp-for="CurrentPassword" autocomplete="current-password" />
+  <label>New password</label><input type="password" asp-for="NewOwnPassword" autocomplete="new-password" />
+  <div class="actions"><button>Change password</button></div>
+</form>

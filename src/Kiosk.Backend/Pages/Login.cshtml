@@ -1,0 +1,12 @@
+@page
+@model LoginModel
+@{ ViewData["Title"] = "Sign in"; }
+<form method="post" class="card login">
+  <h1>Café Kiosk admin</h1>
+  @if (Model.ErrorMessage is not null) { <p class="err">@Model.ErrorMessage</p> }
+  <label for="u">Username</label>
+  <input id="u" type="text" asp-for="Username" autocomplete="username" autofocus />
+  <label for="p">Password</label>
+  <input id="p" type="password" asp-for="Password" autocomplete="current-password" />
+  <div class="actions"><button>Sign in</button></div>
+</form>
