@@ -1,7 +1,6 @@
 using Kiosk.Backend.Data;
 using Kiosk.Contracts;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Kiosk.Backend.Services;
 
@@ -18,9 +17,8 @@ public sealed class SessionService(
     ProfileSecretProtector secrets,
     AuditLog audit,
     TimeProvider clock,
-    IOptions<KioskOptions> options)
+    SettingsService settings)
 {
-    private KioskOptions Opt => options.Value;
 
     public async Task<MachineBootResponse> BootAsync(Machine machine, string agentVersion)
     {
@@ -34,7 +32,7 @@ public sealed class SessionService(
         audit.Add($"machine:{machine.Id}", "machine.boot", $"{machine.Name}; closed {open.Count} open session(s); agent {agentVersion}");
         var cred = await DefaultCredentialAsync(machine);
         await db.SaveChangesAsync();
-        return new MachineBootResponse(machine.Name, cred, Opt.IdleTimeoutSeconds, open.Count);
+        return await ConfigResponseAsync(machine, cred, open.Count);
     }
 
     public async Task<MachineBootResponse> ConfigAsync(Machine machine)
@@ -42,7 +40,17 @@ public sealed class SessionService(
         machine.LastSeenAt = clock.GetUtcNow();
         var cred = await DefaultCredentialAsync(machine);
         await db.SaveChangesAsync();
-        return new MachineBootResponse(machine.Name, cred, Opt.IdleTimeoutSeconds, 0);
+        return await ConfigResponseAsync(machine, cred, 0);
+    }
+
+    private async Task<MachineBootResponse> ConfigResponseAsync(Machine machine, TechloqCredential cred, int closed)
+    {
+        var st = await settings.GetAsync();
+        return new MachineBootResponse(machine.Name, cred, st.IdleTimeoutSeconds, closed)
+        {
+            IdleWarningSeconds = st.IdleWarningSeconds,
+            NetworkLossGraceSeconds = st.NetworkLossGraceSeconds,
+        };
     }
 
     private async Task<TechloqCredential> DefaultCredentialAsync(Machine machine)
@@ -53,6 +61,7 @@ public sealed class SessionService(
 
     public async Task<ServiceResult<StartSessionResponse>> StartAsync(Machine machine, StartSessionRequest req)
     {
+        var st = await settings.GetAsync();
         var now = clock.GetUtcNow();
         machine.LastSeenAt = now;
         var username = (req.Username ?? "").Trim().ToLowerInvariant();
@@ -79,11 +88,11 @@ public sealed class SessionService(
         {
             patron.FailedLoginCount++;
             var detail = $"bad password on {machine.Name} (attempt {patron.FailedLoginCount})";
-            if (patron.FailedLoginCount >= Opt.MaxFailedSignIns)
+            if (patron.FailedLoginCount >= st.MaxFailedSignIns)
             {
-                patron.LockedOutUntil = now.AddMinutes(Opt.LockoutMinutes);
+                patron.LockedOutUntil = now.AddMinutes(st.LockoutMinutes);
                 patron.FailedLoginCount = 0;
-                detail += $"; locked out for {Opt.LockoutMinutes} min";
+                detail += $"; locked out for {st.LockoutMinutes} min";
             }
             audit.Add($"patron:{patron.Username}", "signin.failed", detail);
             await db.SaveChangesAsync();
@@ -107,7 +116,7 @@ public sealed class SessionService(
             return Fail(403, ApiErrorCodes.NoProfileAssigned, "Your account isn't set up yet. Please see the front desk.");
         }
 
-        var elsewhere = await db.Sessions.Include(s => s.Machine)
+        var elsewhere = st.AllowConcurrentSessions ? null : await db.Sessions.Include(s => s.Machine)
             .Where(s => s.PatronId == patron.Id && s.EndedAt == null && s.MachineId != machine.Id)
             .FirstOrDefaultAsync();
         if (elsewhere is not null)
@@ -124,7 +133,7 @@ public sealed class SessionService(
             s.EndedAt = now; s.EndReason = "superseded";
         }
 
-        var minutes = patron.MaxSessionMinutes ?? Opt.DefaultSessionMinutes;
+        var minutes = patron.MaxSessionMinutes ?? st.DefaultSessionMinutes;
         var profile = patron.TechloqProfile;
         var session = new SessionLog
         {
@@ -145,7 +154,11 @@ public sealed class SessionService(
 
         var cred = new TechloqCredential(profile.Id, profile.Label, profile.TechloqUserName, secrets.Unprotect(profile.EncryptedPassword));
         return new ServiceResult<StartSessionResponse>.Success(
-            new StartSessionResponse(session.Id, patron.DisplayName, cred, session.ExpiresAt, Opt.IdleTimeoutSeconds));
+            new StartSessionResponse(session.Id, patron.DisplayName, cred, session.ExpiresAt, st.IdleTimeoutSeconds)
+            {
+                IdleWarningSeconds = st.IdleWarningSeconds,
+                NetworkLossGraceSeconds = st.NetworkLossGraceSeconds,
+            });
     }
 
     public async Task<bool> RecordSwitchResultAsync(Machine machine, long sessionId, SwitchResultRequest req)
@@ -200,7 +213,7 @@ public sealed class SessionService(
     /// <summary>Closes sessions whose agent has gone silent (machine crashed / lost network).</summary>
     public async Task<int> CloseStaleAsync()
     {
-        var cutoff = clock.GetUtcNow().AddMinutes(-Opt.StaleSessionMinutes);
+        var cutoff = clock.GetUtcNow().AddMinutes(-(await settings.GetAsync()).StaleSessionMinutes);
         var stale = await db.Sessions.Where(s => s.EndedAt == null && s.LastHeartbeatAt < cutoff).ToListAsync();
         foreach (var s in stale)
         {

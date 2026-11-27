@@ -4,11 +4,10 @@ using Kiosk.Backend.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Kiosk.Backend.Pages.Patrons;
 
-public class EditModel(KioskDb db, PasswordService passwords, IOptions<KioskOptions> opt) : AdminPageModel
+public class EditModel(KioskDb db, PasswordService passwords, SettingsService settings) : AdminPageModel
 {
     public class InputModel
     {
@@ -26,11 +25,14 @@ public class EditModel(KioskDb db, PasswordService passwords, IOptions<KioskOpti
     public List<SelectListItem> ProfileOptions { get; set; } = [];
     public bool IsNew => RouteData.Values["id"] is null;
     public bool LockedOut { get; set; }
-    public int DefaultMinutes => opt.Value.DefaultSessionMinutes;
+    public int DefaultMinutes { get; set; }
 
-    private async Task LoadOptionsAsync() =>
+    private async Task LoadOptionsAsync()
+    {
+        DefaultMinutes = (await settings.GetAsync()).DefaultSessionMinutes;
         ProfileOptions = await db.Profiles.OrderByDescending(p => p.RestrictionLevel).ThenBy(p => p.Label)
             .Select(p => new SelectListItem($"{p.Label} (level {p.RestrictionLevel})", p.Id.ToString())).ToListAsync();
+    }
 
     public async Task<IActionResult> OnGetAsync(int? id)
     {

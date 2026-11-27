@@ -30,6 +30,7 @@ public sealed class FakeBackend(Microsoft.Extensions.Time.Testing.FakeTimeProvid
     public Exception? StartError { get; set; }
     public SessionHeartbeatResponse? NextHeartbeat { get; set; }
     public int SessionMinutes { get; set; } = 60;
+    public int? NetworkLossGraceSeconds { get; set; }
     public List<(long Id, string Reason)> Ended { get; } = [];
     public List<(long Id, bool Success)> SwitchResults { get; } = [];
     private long _nextId = 100;
@@ -38,7 +39,7 @@ public sealed class FakeBackend(Microsoft.Extensions.Time.Testing.FakeTimeProvid
     private void Check() { if (Down) throw new BackendUnavailableException("down"); }
 
     public Task<MachineBootResponse> BootAsync(string v, CancellationToken ct)
-    { Check(); return Task.FromResult(new MachineBootResponse("PC-1", Default, 600, 0)); }
+    { Check(); return Task.FromResult(new MachineBootResponse("PC-1", Default, 600, 0) { NetworkLossGraceSeconds = NetworkLossGraceSeconds }); }
 
     public Task<MachineBootResponse> GetConfigAsync(CancellationToken ct)
     { Check(); return Task.FromResult(new MachineBootResponse("PC-1", Default, 600, 0)); }

@@ -9,10 +9,12 @@
   3. Stores the machine key (from the admin console's "Register PC" page) with DPAPI in
      %ProgramData%\CafeKiosk\secrets, ACL'd to SYSTEM + Administrators only.
   4. Registers and starts the KioskAgent service (auto-start, restart on failure).
-  5. Optionally applies the kiosk lockdown to the shared café user (lockdown.ps1).
+  5. Optionally applies the kiosk lockdown to the shared café user (lockdown.ps1): -Mode Desktop
+     (default: normal Windows desktop, any installed program) or -Mode Shell (kiosk client only).
 
 .EXAMPLE
-  .\install-agent.ps1 -BackendUrl https://kiosk.mycafe.example/ -KioskUser Cafe -Lockdown -ReplaceShell
+  .\install-agent.ps1 -BackendUrl https://kiosk.mycafe.example/ -KioskUser Cafe -Lockdown
+  .\install-agent.ps1 -BackendUrl https://kiosk.mycafe.example/ -KioskUser Cafe -Lockdown -Mode Shell
 #>
 param(
   [Parameter(Mandatory)] [string] $BackendUrl,
@@ -20,8 +22,11 @@ param(
   [string] $InstallDir = "$env:ProgramFiles\CafeKiosk",
   [string] $KioskUser,
   [switch] $Lockdown,
-  [switch] $ReplaceShell
+  [ValidateSet('Desktop', 'Shell')] [string] $Mode = 'Desktop',
+  [string[]] $AllowPath = @(),
+  [switch] $ReplaceShell   # same as -Mode Shell
 )
+if ($ReplaceShell) { $Mode = 'Shell' }
 $ErrorActionPreference = 'Stop'
 
 if (-not ($BackendUrl -match '^https://')) { throw "BackendUrl must be https:// (Techloq credentials travel over this link)." }
@@ -79,7 +84,7 @@ Write-Host "KioskAgent service started." -ForegroundColor Green
 
 if ($Lockdown) {
   if (-not $KioskUser) { throw "-Lockdown requires -KioskUser (the shared café Windows account)." }
-  & (Join-Path $PSScriptRoot 'lockdown.ps1') -KioskUser $KioskUser -ClientExe (Join-Path $InstallDir 'Client\KioskClient.exe') -ReplaceShell:$ReplaceShell
+  & (Join-Path $PSScriptRoot 'lockdown.ps1') -KioskUser $KioskUser -ClientExe (Join-Path $InstallDir 'Client\KioskClient.exe') -Mode $Mode -AllowPath $AllowPath
 }
 
 Write-Host ""

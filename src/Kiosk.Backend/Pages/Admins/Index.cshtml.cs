@@ -41,6 +41,20 @@ public class IndexModel(KioskDb db, PasswordService passwords) : AdminPageModel
         return RedirectToPage();
     }
 
+    /// <summary>For an operator who lost their phone: they'll be asked to set up 2FA again at next sign-in.</summary>
+    public async Task<IActionResult> OnPostReset2faAsync(int id)
+    {
+        var a = await db.AdminUsers.FindAsync(id);
+        if (a is null) return NotFound();
+        if (a.Username == User.Identity?.Name) { Error("Ask another operator to reset your own two-factor sign-in."); return RedirectToPage(); }
+        a.TotpSecretEncrypted = null;
+        a.TotpPendingSecretEncrypted = null;
+        await db.SaveChangesAsync();
+        await Audit.WriteAsync(Actor, "admin.2fa_reset", a.Username);
+        Flash($"Two-factor sign-in reset for '{a.Username}'.");
+        return RedirectToPage();
+    }
+
     public async Task<IActionResult> OnPostChangePasswordAsync()
     {
         var me = await db.AdminUsers.SingleAsync(a => a.Username == User.Identity!.Name);

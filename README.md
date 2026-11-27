@@ -25,8 +25,8 @@ It runs on a **single shared Windows account** and does not need Active Director
                                  ┌─────────────── Kiosk.Backend (ASP.NET Core) ───────────────┐
  operator ──── browser ────────▶ │  Admin console: patrons, Techloq profiles, PCs, sessions,  │
                                  │  audit log, operators.  Machine API for the agents.        │
-                                 │  SQLite; profile passwords encrypted at rest; patron and   │
-                                 │  admin passwords PBKDF2-hashed.                            │
+                                 │  SQLite / PostgreSQL / SQL Server; profile passwords       │
+                                 │  encrypted at rest; operator 2FA; runs online or on-site.  │
                                  └────────────────────────────────────────────────────────────┘
 ```
 
@@ -38,7 +38,8 @@ It runs on a **single shared Windows account** and does not need Active Director
 | `src/Kiosk.Client` | WPF kiosk UI (`KioskClient.exe`): full-screen lock screen, session bar, idle detection. |
 | `src/Kiosk.Contracts` | Shared DTOs for the backend API and the local pipe protocol. |
 | `deploy/` | `publish.ps1`, `install-agent.ps1`, `lockdown.ps1`, `uninstall-agent.ps1`. |
-| `docs/` | [SECURITY.md](docs/SECURITY.md): how each security requirement is met. [TECHLOQ.md](docs/TECHLOQ.md): the switch mechanism and how to capture the open items. |
+| `deploy/backend/` | Online hosting: Docker Compose (app + PostgreSQL + automatic HTTPS), key-ring certificate scripts, systemd unit. |
+| `docs/` | [DEPLOYMENT.md](docs/DEPLOYMENT.md): hosting options (online, Azure, Windows, Linux). [SECURITY.md](docs/SECURITY.md): how each security requirement is met. [TECHLOQ.md](docs/TECHLOQ.md): the switch mechanism and how to capture the open items. |
 
 ## How a session works
 
@@ -63,11 +64,17 @@ It runs on a **single shared Windows account** and does not need Active Director
      changed profile
    - the backend unreachable for longer than the grace period
 6. **On sign-out**, the profile reverts first. The backend is told afterwards on a best-effort basis
-   (queued if offline), and the apps the patron launched are closed.
+   (queued if offline). The client then **closes every program the patron started** and **wipes their
+   files and browser data** (downloads, documents, cookies, saved logins, history), so the next patron
+   on the shared account starts clean.
 
 ## Running the backend
 
-Requirements: .NET 8 SDK.
+For production, including **running it online**, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The
+recommended route is a small cloud VM with `docker compose up -d`: PostgreSQL plus automatic HTTPS.
+The guide also covers Azure App Service, a Windows PC or server in the café, and plain Linux.
+
+To try it locally (requires the .NET 8 SDK):
 
 ```bash
 cd src/Kiosk.Backend
@@ -76,39 +83,20 @@ export Admin__InitialPassword='a-long-initial-password'   # ≥ 12 chars; remove
 dotnet run
 ```
 
-Open the printed URL, sign in, then:
+Open the printed URL and sign in. You'll be asked to set up **two-factor sign-in** with any
+authenticator app. Then:
 
 1. **Filter profiles**: add the most-restrictive Techloq profile first (give it the highest
    restriction level), then the others.
 2. **PCs → Register PC**: choose the default profile. **Copy the machine key now**, because it is
    shown only once.
 3. **Patrons → Add patron**: set a username, password and assigned profile.
-
-Production notes:
-
-- **HTTPS is mandatory.** The agent refuses a non-https backend URL except on loopback. Put the
-  backend behind IIS, nginx or Caddy with a real certificate, and set `UseForwardedHeaders=true` if
-  it sits behind a proxy.
-- **Encryption at rest.** Techloq passwords are encrypted with ASP.NET Core Data Protection. Its key
-  ring (in `DataProtection:KeyDirectory`) must be protected as well:
-  - on Windows this happens automatically with DPAPI (machine scope);
-  - on Linux or Docker, set `DataProtection:CertificatePath` and `CertificatePassword`, or swap in
-    Azure Key Vault or AWS KMS (`Azure.Extensions.AspNetCore.DataProtection.Keys`, etc.).
-
-  **Back up the key ring together with the database.** Without it, the stored profile passwords
-  can't be decrypted and must be re-entered.
-- Settings in `appsettings.json` → `Kiosk`:
-
-  | Setting | Default |
-  |---|---|
-  | `DefaultSessionMinutes` | 60 |
-  | `IdleTimeoutSeconds` | 600 |
-  | `MaxFailedSignIns` | 5 |
-  | `LockoutMinutes` | 5 |
-  | `StaleSessionMinutes` | 5 |
-
-- Docker: `docker build -f src/Kiosk.Backend/Dockerfile -t cafe-kiosk-backend .`, then mount a
-  volume at `/data`.
+4. **Settings**: adjust whenever you like, with no restart. Changes reach the PCs within minutes:
+   - session length;
+   - inactivity sign-out and its warning;
+   - lockout after wrong passwords;
+   - how long a PC may lose its connection before signing the patron out;
+   - whether a patron may use several PCs at once.
 
 ## Deploying a café PC
 
@@ -119,7 +107,7 @@ Production notes:
 4. From an elevated PowerShell in the `publish` folder, run:
 
    ```powershell
-   .\install-agent.ps1 -BackendUrl https://kiosk.mycafe.example/ -KioskUser Cafe -Lockdown -ReplaceShell
+   .\install-agent.ps1 -BackendUrl https://kiosk.mycafe.example/ -KioskUser Cafe -Lockdown
    ```
 
    Paste the machine key when prompted. The script then:
@@ -127,13 +115,31 @@ Production notes:
    - stores the key with DPAPI in `%ProgramData%\CafeKiosk\secrets`, readable by SYSTEM and
      Administrators only;
    - registers the auto-restarting `KioskAgent` service;
-   - applies the lockdown and makes the kiosk client the café user's shell.
+   - applies the lockdown (see below).
+
+   The lockdown detects the Windows edition (Home, Pro, Enterprise or Education) and has two modes:
+
+   - **`-Mode Desktop`** (default): patrons get the normal Windows desktop and can use **any installed
+     program**. Admin tools are blocked, and so is running programs from Downloads or AppData, so a
+     downloaded VPN or proxy can't get around the filter.
+   - **`-Mode Shell`**: the kiosk client replaces the desktop entirely. Patrons can open only the
+     programs you list in `client.json`.
+
+   If you install a program outside Program Files, allow its folder with `-AllowPath 'D:\Games\*'`.
 5. Set up auto-logon for the café account, ideally with Sysinternals *Autologon*, which stores the
    password as an LSA secret. Lock the BIOS and boot order.
-6. Edit `C:\Program Files\CafeKiosk\Client\client.json` to set the café name and the apps patrons can
-   launch (for example the browser).
+6. Optionally edit `C:\Program Files\CafeKiosk\Client\client.json` to change:
+   - the café name;
+   - session-bar shortcuts;
+   - which folders are wiped after each session;
+   - processes that must never be closed. **Add the Techloq client's tray process here if it has
+     one.**
 
-Agent settings (`Agent\appsettings.json`):
+   Put shortcuts you want to keep on `C:\Users\Public\Desktop`, because the café user's own Desktop
+   is wiped after each session.
+
+Agent settings (`Agent\appsettings.json`). These are rarely changed. Network-loss grace and the idle
+warning come from the console's Settings page and override the local values.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -165,10 +171,13 @@ There are two test suites:
   idle, UI killed, operator force-out, network loss, revert failure → `Faulted` → recovery, shutdown,
   offline boot) with a fake clock. It also covers the exact Techloq request shape and the TLS handler
   settings.
-- `Kiosk.Backend.Tests`: the machine API and admin console via `WebApplicationFactory`. It covers
+- `Kiosk.Backend.Tests`: the machine API, admin console, Settings page, two-factor sign-in (TOTP
+  checked against the RFC 6238 vectors) via `WebApplicationFactory`. It covers
   auth, lockout, disabled or unassigned patrons, two-PC conflict, force sign-out, cross-machine
   isolation, encryption at rest, the login requirement and CSRF. It also runs an **end-to-end test**
-  of the real agent `SessionManager` and `BackendClient` against the real backend.
+  of the real agent `SessionManager` and `BackendClient` against the real backend. It runs on SQLite by
+  default. Set `KIOSK_TEST_PG="Host=…;Username=…;Password=…"` to run the same suite against
+  PostgreSQL, which CI also does.
 
 The Windows-only projects (`Kiosk.Agent.Service`, `Kiosk.Client`) compile on Linux with
 `EnableWindowsTargeting`. The WPF project needs Microsoft's own .NET SDK build, because distro

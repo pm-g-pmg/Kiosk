@@ -19,6 +19,8 @@ public partial class App : Application
     private SessionBar _bar = null!;
     private KeyboardBlocker? _keys;
     private bool _tickBusy;
+    private DateTimeOffset? _cleanedUpFor;
+    private bool _startupCleanupDone;
     public ClientConfig Config { get; } = ClientConfig.Load();
 
     protected override void OnStartup(StartupEventArgs e)
@@ -70,6 +72,7 @@ public partial class App : Application
             ShowLocked("Connecting to the kiosk service…", busy: true);
             return;
         }
+        if (resp.State != KioskState.Active) CleanupIfNeeded(resp);
         switch (resp.State)
         {
             case KioskState.Active:
@@ -90,14 +93,28 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Once per ended session (and once at start-up, for leftovers after a crash or reboot).</summary>
+    private void CleanupIfNeeded(AgentResponse resp)
+    {
+        if (resp.State is KioskState.SigningIn) return;
+        if (resp.SessionStartedAt is { } started && started != _cleanedUpFor)
+        {
+            _cleanedUpFor = started;
+            _startupCleanupDone = true;
+            CloseLaunchedApps();
+            SessionCleanup.Run(Config, started);
+        }
+        else if (!_startupCleanupDone)
+        {
+            _startupCleanupDone = true;
+            SessionCleanup.Run(Config, null); // leftovers after a reboot: files only
+        }
+    }
+
     private void ShowLocked(string? message, bool busy = false, bool faulted = false)
     {
         if (_keys is not null) _keys.Enabled = true;
-        if (_bar.IsVisible)
-        {
-            _bar.Hide();
-            CloseLaunchedApps();
-        }
+        if (_bar.IsVisible) _bar.Hide();
         _lock.SetStatus(message, busy, faulted);
         if (!_lock.IsVisible) { _lock.Show(); }
         _lock.BringToFront();
@@ -123,7 +140,7 @@ public partial class App : Application
         }
     }
 
-    /// <summary>On sign-out, close what the patron opened so the next patron doesn't inherit it.</summary>
+    /// <summary>Close apps started from the session bar (SessionCleanup handles everything else).</summary>
     private void CloseLaunchedApps()
     {
         foreach (var p in _launched)
@@ -132,15 +149,5 @@ public partial class App : Application
             p.Dispose();
         }
         _launched.Clear();
-        // Browsers often re-parent to an existing process; also close any instance of the configured launchers.
-        foreach (var entry in Config.Launchers)
-        {
-            var name = Path.GetFileNameWithoutExtension(entry.Path);
-            foreach (var p in Process.GetProcessesByName(name))
-            {
-                try { if (p.SessionId == Process.GetCurrentProcess().SessionId) p.Kill(entireProcessTree: true); } catch { }
-                p.Dispose();
-            }
-        }
     }
 }

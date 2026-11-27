@@ -9,6 +9,7 @@ public static class Seed
     {
         var db = sp.GetRequiredService<KioskDb>();
         await db.Database.EnsureCreatedAsync();
+        await sp.GetRequiredService<SettingsService>().GetAsync();
 
         if (!await db.AdminUsers.AnyAsync())
         {

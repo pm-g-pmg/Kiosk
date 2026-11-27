@@ -1,0 +1,24 @@
+# systemd unit for running the backend directly on Linux (no Docker).
+#   sudo cp kiosk-backend.service /etc/systemd/system/ && sudo systemctl enable --now kiosk-backend
+# Put settings in /etc/kiosk-backend.env (chmod 600), e.g. Database__Provider, ConnectionStrings__Kiosk,
+# DataProtection__CertificatePath, ASPNETCORE_URLS=http://127.0.0.1:5080 — and put nginx/Caddy in front for HTTPS.
+[Unit]
+Description=Cafe Kiosk backend
+After=network-online.target postgresql.service
+
+[Service]
+Type=notify
+User=kiosk
+WorkingDirectory=/opt/kiosk-backend
+ExecStart=/usr/bin/dotnet /opt/kiosk-backend/Kiosk.Backend.dll
+EnvironmentFile=/etc/kiosk-backend.env
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/kiosk-backend /var/lib/kiosk-backend
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

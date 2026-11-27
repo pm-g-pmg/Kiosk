@@ -244,3 +244,42 @@ public class SessionManagerTests
         Assert.Equal("adult-user", _techloq.Current);
     }
 }
+
+public class ServerSettingsTests
+{
+    [Fact]
+    public async Task Server_grace_setting_overrides_local_config()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 26, 10, 0, 0, TimeSpan.Zero));
+        var backend = new FakeBackend(clock) { NetworkLossGraceSeconds = 0 };
+        var techloq = new FakeSwitcher();
+        var opt = new AgentOptions { BackendGraceSeconds = 600 };
+        var sm = new SessionManager(backend, techloq, new MemorySecrets(), clock, opt, NullLogger<SessionManager>.Instance);
+        await sm.InitializeAsync(default);
+        await sm.HandleAsync(new AgentRequest(AgentRequestType.SignIn, "bob", "pw"), default);
+        backend.Down = true;
+        for (var i = 0; i < 20; i++)
+        {
+            clock.Advance(TimeSpan.FromSeconds(2));
+            await sm.HandleAsync(new AgentRequest(AgentRequestType.Heartbeat, IdleSeconds: 0), default);
+            await sm.TickAsync(default);
+        }
+        // Local config says 10 minutes, but the operator set 0: reverted at the first failed check-in (~30 s).
+        Assert.Equal(KioskState.Locked, sm.State);
+        Assert.Equal("strict-user", techloq.Current);
+    }
+
+    [Fact]
+    public async Task Ui_gets_session_start_time_during_and_after_session()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 26, 10, 0, 0, TimeSpan.Zero));
+        var sm = new SessionManager(new FakeBackend(clock), new FakeSwitcher(), new MemorySecrets(), clock, new AgentOptions(), NullLogger<SessionManager>.Instance);
+        await sm.InitializeAsync(default);
+        Assert.Null((await sm.HandleAsync(new AgentRequest(AgentRequestType.Status), default)).SessionStartedAt);
+        var r = await sm.HandleAsync(new AgentRequest(AgentRequestType.SignIn, "bob", "pw"), default);
+        Assert.Equal(clock.GetUtcNow(), r.SessionStartedAt);
+        var after = await sm.HandleAsync(new AgentRequest(AgentRequestType.SignOut), default);
+        Assert.Equal(KioskState.Locked, after.State);
+        Assert.Equal(r.SessionStartedAt, after.SessionStartedAt); // the UI cleans up this session
+    }
+}

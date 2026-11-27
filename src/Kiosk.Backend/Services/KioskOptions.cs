@@ -1,16 +1,19 @@
 namespace Kiosk.Backend.Services;
 
+/// <summary>
+/// Initial values for <see cref="Data.KioskSettings"/>, used only when the settings row is first
+/// created. After that, operators change them on the console's Settings page.
+/// </summary>
 public class KioskOptions
 {
     public const string Section = "Kiosk";
 
-    /// <summary>Session time limit when the patron has no override.</summary>
     public int DefaultSessionMinutes { get; set; } = 60;
-    /// <summary>Signed-in machine reverts after this much patron inactivity.</summary>
     public int IdleTimeoutSeconds { get; set; } = 600;
-    /// <summary>Failed patron sign-ins before a temporary lockout.</summary>
+    public int IdleWarningSeconds { get; set; } = 60;
     public int MaxFailedSignIns { get; set; } = 5;
     public int LockoutMinutes { get; set; } = 5;
-    /// <summary>An open session whose agent hasn't heartbeated for this long is closed as "stale".</summary>
+    public int NetworkLossGraceSeconds { get; set; } = 120;
     public int StaleSessionMinutes { get; set; } = 5;
+    public bool AllowConcurrentSessions { get; set; }
 }

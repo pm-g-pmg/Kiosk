@@ -3,12 +3,17 @@
 @{ ViewData["Title"] = "Admins"; }
 <h1>Operators (admin accounts)</h1>
 <table>
-  <tr><th>Username</th><th>Created</th><th></th></tr>
+  <tr><th>Username</th><th>Two-factor</th><th>Created</th><th></th></tr>
   @foreach (var a in Model.Admins)
   {
-    <tr><td>@a.Username</td><td>@Fmt.When(a.CreatedAt)</td>
+    <tr><td>@a.Username</td>
+      <td>@if (a.TotpSecretEncrypted is not null) { <span class="tag ok">on</span> } else { <span class="tag bad">off</span> }</td>
+      <td>@Fmt.When(a.CreatedAt)</td>
       <td>@if (a.Username != User.Identity!.Name) {
-        <form method="post" asp-page-handler="Delete" asp-route-id="@a.Id" class="inline"><button class="danger">Remove</button></form> }</td></tr>
+        @if (a.TotpSecretEncrypted is not null) {
+          <form method="post" asp-page-handler="Reset2fa" asp-route-id="@a.Id" class="inline"><button class="secondary">Reset two-factor</button></form> }
+        <form method="post" asp-page-handler="Delete" asp-route-id="@a.Id" class="inline"><button class="danger">Remove</button></form> }
+        else { <a asp-page="TwoFactor">Two-factor settings</a> }</td></tr>
   }
 </table>
 <h2>Add operator</h2>

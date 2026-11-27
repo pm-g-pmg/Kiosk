@@ -6,43 +6,27 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography.X509Certificates;
+using Kiosk.Backend.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);
 
 builder.Services.Configure<KioskOptions>(builder.Configuration.GetSection(KioskOptions.Section));
-builder.Services.AddDbContext<KioskDb>(o =>
-    o.UseSqlite(builder.Configuration.GetConnectionString("Kiosk") ?? "Data Source=kiosk.db"));
+builder.Services.AddKioskDatabase();
+// Run as a Windows service or systemd unit when launched by one (no-op otherwise).
+builder.Host.UseWindowsService(o => o.ServiceName = "KioskBackend");
+builder.Host.UseSystemd();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<PasswordService>();
 builder.Services.AddSingleton<ProfileSecretProtector>();
 builder.Services.AddScoped<AuditLog>();
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<SettingsService>();
 builder.Services.AddHostedService<StaleSessionSweeper>();
 
-// ---- Encryption at rest for Techloq profile passwords ---------------------------------------
-// The Data Protection key ring encrypts the profile passwords stored in the DB. The key ring
-// itself must be protected: DPAPI (Windows) or a certificate. Never ship with it unprotected.
-var dp = builder.Services.AddDataProtection().SetApplicationName("Kiosk.Backend");
-var keyDir = builder.Configuration["DataProtection:KeyDirectory"];
-if (!string.IsNullOrWhiteSpace(keyDir)) dp.PersistKeysToFileSystem(new DirectoryInfo(keyDir));
-var certPath = builder.Configuration["DataProtection:CertificatePath"];
-var keyRingProtected = true;
-if (!string.IsNullOrWhiteSpace(certPath))
-{
-    var cert = new X509Certificate2(certPath, builder.Configuration["DataProtection:CertificatePassword"]);
-    dp.ProtectKeysWithCertificate(cert);
-}
-else if (OperatingSystem.IsWindows() && builder.Configuration.GetValue("DataProtection:UseDpapi", true))
-{
-    dp.ProtectKeysWithDpapi(protectToLocalMachine: true);
-}
-else
-{
-    keyRingProtected = false;
-}
+// ---- Encryption at rest for Techloq profile passwords (see Hosting/HostingSetup.cs) ----------
+var keyRing = builder.Services.AddKioskDataProtection(builder.Configuration);
 
 // ---- Admin console auth ---------------------------------------------------------------------
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -58,8 +42,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.SlidingExpiration = true;
     });
 builder.Services.AddAuthorization();
+builder.Services.AddScoped<MfaEnforcementFilter>();
+builder.Services.AddSingleton<TotpSecretProtector>();
 builder.Services.AddRazorPages(o =>
 {
+    o.Conventions.ConfigureFilter(new Microsoft.AspNetCore.Mvc.ServiceFilterAttribute(typeof(MfaEnforcementFilter)));
     o.Conventions.AuthorizeFolder("/");
     o.Conventions.AllowAnonymousToPage("/Login");
 });
@@ -77,13 +64,19 @@ builder.Services.AddRateLimiter(o =>
 });
 
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
-    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Behind a cloud load balancer / reverse proxy whose address isn't known in advance.
+    // Only enable UseForwardedHeaders when the app is reachable ONLY through that proxy.
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
 
 var app = builder.Build();
 
-if (!keyRingProtected && !app.Environment.IsDevelopment())
-    app.Logger.LogWarning("The Data Protection key ring is NOT encrypted at rest. Set DataProtection:CertificatePath " +
-                          "(or run on Windows with DPAPI) so Techloq profile passwords are properly protected.");
+if (!keyRing.IsProtected && !app.Environment.IsDevelopment())
+    app.Logger.LogWarning("The Data Protection key ring is NOT encrypted at rest. Configure DataProtection:AzureKeyVaultKeyId, " +
+                          "CertificateBase64 or CertificatePath (or run on Windows with DPAPI). See docs/DEPLOYMENT.md.");
 
 using (var scope = app.Services.CreateScope())
 {
@@ -103,7 +96,7 @@ app.Use(async (ctx, next) =>
     h["X-Content-Type-Options"] = "nosniff";
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "no-referrer";
-    h["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-hashes' 'sha256-aqNNdDLnnrDOnTNdkJpYlAxKVJtLt9CtFLklmInuUAE='; script-src 'self'; frame-ancestors 'none'";
+    h["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-hashes' 'sha256-aqNNdDLnnrDOnTNdkJpYlAxKVJtLt9CtFLklmInuUAE='; script-src 'self'; frame-ancestors 'none'";
     await next();
 });
 app.UseStaticFiles();

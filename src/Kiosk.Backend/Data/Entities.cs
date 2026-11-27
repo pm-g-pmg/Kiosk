@@ -99,4 +99,33 @@ public class AdminUser
     public int FailedLoginCount { get; set; }
     public DateTimeOffset? LockedOutUntil { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Authenticator-app (TOTP) secret, encrypted with Data Protection. Null = 2FA not set up.</summary>
+    public string? TotpSecretEncrypted { get; set; }
+    /// <summary>Secret being enrolled, until the operator confirms a code.</summary>
+    public string? TotpPendingSecretEncrypted { get; set; }
+    /// <summary>Last accepted TOTP time step, so a code can't be replayed.</summary>
+    public long TotpLastStep { get; set; }
+}
+
+/// <summary>Operator-adjustable settings (single row, Id = 1), edited on the console's Settings page.</summary>
+public class KioskSettings
+{
+    public int Id { get; set; } = 1;
+    /// <summary>Session time limit when the patron has no override.</summary>
+    public int DefaultSessionMinutes { get; set; } = 60;
+    /// <summary>Signed-in PC reverts after this much patron inactivity.</summary>
+    public int IdleTimeoutSeconds { get; set; } = 600;
+    /// <summary>The "are you still there?" warning appears this long before the idle timeout.</summary>
+    public int IdleWarningSeconds { get; set; } = 60;
+    /// <summary>Failed sign-ins before a temporary lockout.</summary>
+    public int MaxFailedSignIns { get; set; } = 5;
+    public int LockoutMinutes { get; set; } = 5;
+    /// <summary>Mid-session, the PC reverts if it can't reach the server this long. 0 = immediately.</summary>
+    public int NetworkLossGraceSeconds { get; set; } = 120;
+    /// <summary>An open session whose PC hasn't checked in for this long is closed as stale.</summary>
+    public int StaleSessionMinutes { get; set; } = 5;
+    /// <summary>Whether one patron may be signed in on several PCs at once.</summary>
+    public bool AllowConcurrentSessions { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    [MaxLength(100)] public string? UpdatedBy { get; set; }
 }

@@ -1,0 +1,37 @@
+@page
+@model Kiosk.Backend.Pages.Settings.IndexModel
+@{ ViewData["Title"] = "Settings"; }
+<h1>Settings</h1>
+<p class="muted">Changes apply to new sign-ins immediately, and to every PC within a few minutes (PCs refresh their settings
+  every 5 minutes while signed out). Every change is recorded in the audit log.</p>
+<form method="post" class="card">
+  <div asp-validation-summary="All" class="err"></div>
+
+  <h2>Sessions</h2>
+  <label asp-for="Input.DefaultSessionMinutes">Default session time limit (minutes)</label>
+  <input type="number" asp-for="Input.DefaultSessionMinutes" min="1" max="1440" />
+  <div class="hint">Used when a patron has no time limit of their own.</div>
+
+  <label asp-for="Input.IdleTimeoutSeconds">Sign out after inactivity (seconds)</label>
+  <input type="number" asp-for="Input.IdleTimeoutSeconds" min="60" max="86400" />
+  <label asp-for="Input.IdleWarningSeconds">Warn this many seconds before the inactivity sign-out</label>
+  <input type="number" asp-for="Input.IdleWarningSeconds" min="0" max="3600" />
+
+  <label><input type="checkbox" asp-for="Input.AllowConcurrentSessions" /> Allow a patron to be signed in on several PCs at once</label>
+
+  <h2>Sign-in protection</h2>
+  <label asp-for="Input.MaxFailedSignIns">Wrong passwords before a lockout</label>
+  <input type="number" asp-for="Input.MaxFailedSignIns" min="1" max="100" />
+  <label asp-for="Input.LockoutMinutes">Lockout length (minutes)</label>
+  <input type="number" asp-for="Input.LockoutMinutes" min="1" max="1440" />
+
+  <h2>Connection loss</h2>
+  <label asp-for="Input.NetworkLossGraceSeconds">If a signed-in PC loses contact with this server, sign out after (seconds)</label>
+  <input type="number" asp-for="Input.NetworkLossGraceSeconds" min="0" max="3600" />
+  <div class="hint">0 = sign out at the first failed check-in (PCs check in every 30 seconds). Signing out always returns the PC to its restrictive profile.</div>
+  <label asp-for="Input.StaleSessionMinutes">Close a session in the log when its PC has been silent for (minutes)</label>
+  <input type="number" asp-for="Input.StaleSessionMinutes" min="1" max="1440" />
+
+  <div class="actions"><button>Save settings</button></div>
+  <p class="muted">Last changed @Fmt.When(Model.UpdatedAt) by @Model.UpdatedBy.</p>
+</form>

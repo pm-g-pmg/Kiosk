@@ -8,5 +8,8 @@
   <input id="u" type="text" asp-for="Username" autocomplete="username" autofocus />
   <label for="p">Password</label>
   <input id="p" type="password" asp-for="Password" autocomplete="current-password" />
+  <label for="c">Authenticator code</label>
+  <input id="c" type="text" asp-for="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" />
+  <div class="hint">The 6-digit code from your authenticator app. Leave blank if you haven't set up two-factor sign-in yet.</div>
   <div class="actions"><button>Sign in</button></div>
 </form>

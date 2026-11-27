@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kiosk.Backend.Pages;
 
-public class IndexModel(KioskDb db) : AdminPageModel
+public class IndexModel(KioskDb db, Kiosk.Backend.Hosting.KeyRingStatus keyRing, IConfiguration config) : AdminPageModel
 {
     public List<SessionLog> ActiveSessions { get; set; } = [];
     public int MachinesOnline { get; set; }
@@ -25,7 +25,13 @@ public class IndexModel(KioskDb db) : AdminPageModel
         FailedToday = await db.AuditEvents.CountAsync(a => a.Action == "signin.failed" && a.At > since);
         var switchFails = await db.AuditEvents.CountAsync(a => a.Action == "switch.failed" && a.At > since);
         if (switchFails > 0) Warnings.Add($"{switchFails} Techloq profile switch failure(s) in the last 24 h — see the audit log.");
-        if (!await db.AdminUsers.AnyAsync()) Warnings.Add("No admin users.");
+        if (!keyRing.IsProtected)
+            Warnings.Add("The encryption key for Techloq passwords is not itself protected. Configure a key-ring certificate, " +
+                          "Azure Key Vault or Windows DPAPI (see docs/DEPLOYMENT.md).");
+        if (!config.GetValue("Admin:Require2FA", true) && await db.AdminUsers.AnyAsync(a => a.TotpSecretEncrypted == null))
+            Warnings.Add("Some operators sign in without two-factor authentication (Admins page).");
+        if (!string.IsNullOrEmpty(config["Admin:InitialPassword"]))
+            Warnings.Add("Remove Admin:InitialPassword / ADMIN_PASSWORD from the server configuration now that an operator exists.");
         if (!await db.Profiles.AnyAsync()) Warnings.Add("No Techloq profiles yet. Add the most-restrictive profile first, then register PCs.");
     }
 }

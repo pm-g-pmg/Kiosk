@@ -41,4 +41,7 @@ public sealed record AgentResponse(
     DateTimeOffset? ExpiresAt = null,
     int? IdleTimeoutSeconds = null,
     /// <summary>Seconds of idle time after which the UI should show the "still there?" warning.</summary>
-    int? IdleWarningSeconds = null);
+    int? IdleWarningSeconds = null,
+    /// <summary>Start of the current session, or of the most recent one once it has ended. The UI uses it
+    /// to close everything the patron started and wipe their files when the session ends.</summary>
+    DateTimeOffset? SessionStartedAt = null);

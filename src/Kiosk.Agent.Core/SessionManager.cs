@@ -31,12 +31,16 @@ public sealed class SessionManager
     private ActiveSession? _session;
     private TechloqCredential? _defaultCred;
     private int _idleTimeoutSeconds = 600;
+    // Operator settings: start from local config, then follow what the server sends.
+    private int _idleWarningSeconds;
+    private int _graceSeconds;
     private bool _booted;
     private DateTimeOffset _lastUiHeartbeat;
     private int _uiIdleSeconds;
     private DateTimeOffset _lastConfigRefresh = DateTimeOffset.MinValue;
     private DateTimeOffset _lastDefaultApplied = DateTimeOffset.MinValue;
     private DateTimeOffset _lastRevertAttempt = DateTimeOffset.MinValue;
+    private DateTimeOffset? _lastSessionStartedAt;
     private string? _lockMessage;
     private DateTimeOffset _lockMessageUntil;
     private readonly List<PendingEnd> _pendingEnds = [];
@@ -46,6 +50,7 @@ public sealed class SessionManager
         public required long Id { get; init; }
         public required string DisplayName { get; init; }
         public required DateTimeOffset ExpiresAt { get; set; }
+        public required DateTimeOffset StartedAt { get; init; }
         public DateTimeOffset LastBackendContact { get; set; }
         public DateTimeOffset LastBackendHeartbeatAttempt { get; set; }
     }
@@ -57,6 +62,8 @@ public sealed class SessionManager
     {
         _backend = backend; _techloq = techloq; _secrets = secrets; _clock = clock; _opt = options; _log = log;
         _agentVersion = agentVersion;
+        _idleWarningSeconds = options.IdleWarningSeconds;
+        _graceSeconds = options.BackendGraceSeconds;
     }
 
     public KioskState State { get { lock (_sync) return _state; } }
@@ -172,12 +179,16 @@ public sealed class SessionManager
                     Id = start.SessionId,
                     DisplayName = start.DisplayName,
                     ExpiresAt = start.ExpiresAt,
+                    StartedAt = Now,
                     LastBackendContact = Now,
                     LastBackendHeartbeatAttempt = Now,
                 };
                 _idleTimeoutSeconds = start.IdleTimeoutSeconds;
+                if (start.IdleWarningSeconds is int w) _idleWarningSeconds = w;
+                if (start.NetworkLossGraceSeconds is int g) _graceSeconds = g;
                 _lastUiHeartbeat = Now;
                 _uiIdleSeconds = 0;
+                _lastSessionStartedAt = _session.StartedAt;
                 _state = KioskState.Active;
             }
             _log.LogInformation("Session {Id} started for {Name}, profile '{Label}', until {Expiry}",
@@ -252,7 +263,7 @@ public sealed class SessionManager
                         _log.LogWarning("Session heartbeat failed: {Msg}", ex.Message);
                     }
                 }
-                if (reason is null && (now - s.LastBackendContact).TotalSeconds > _opt.BackendGraceSeconds)
+                if (reason is null && (now - s.LastBackendContact).TotalSeconds > _graceSeconds)
                 {
                     reason = "network_lost";
                     message = "Lost connection to the café server. You have been signed out.";
@@ -406,6 +417,8 @@ public sealed class SessionManager
     {
         _defaultCred = cfg.DefaultProfile;
         _idleTimeoutSeconds = cfg.IdleTimeoutSeconds;
+        if (cfg.IdleWarningSeconds is int w) _idleWarningSeconds = w;
+        if (cfg.NetworkLossGraceSeconds is int g) _graceSeconds = g;
         _lastConfigRefresh = Now;
         try
         {
@@ -472,7 +485,8 @@ public sealed class SessionManager
                 _session?.DisplayName,
                 _session?.ExpiresAt,
                 _session is null ? null : _idleTimeoutSeconds,
-                _session is null ? null : Math.Max(0, _idleTimeoutSeconds - _opt.IdleWarningSeconds));
+                _session is null ? null : Math.Max(0, _idleTimeoutSeconds - _idleWarningSeconds),
+                _session?.StartedAt ?? _lastSessionStartedAt);
         }
     }
 }

@@ -8,8 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Kiosk.Backend.Tests;
 
-public sealed class BackendFactory : WebApplicationFactory<Program>
+public class BackendFactory : WebApplicationFactory<Program>
 {
+    /// <summary>Extra configuration for derived factories.</summary>
+    protected virtual Dictionary<string, string?> Extra => new() { ["Admin:Require2FA"] = "false" };
+
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "kiosk-tests-" + Guid.NewGuid().ToString("N"));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -22,7 +25,19 @@ public sealed class BackendFactory : WebApplicationFactory<Program>
             ["DataProtection:KeyDirectory"] = Path.Combine(_dir, "keys"),
             ["Admin:InitialUsername"] = "admin",
             ["Admin:InitialPassword"] = "correct-horse-battery",
-        }));
+            ["Database:Provider"] = Environment.GetEnvironmentVariable("KIOSK_TEST_DB_PROVIDER") ?? "Sqlite",
+        }).AddInMemoryCollection(Extra));
+        var pg = Environment.GetEnvironmentVariable("KIOSK_TEST_PG");
+        if (pg is not null)
+        {
+            // Run the whole suite against PostgreSQL: one fresh database per factory.
+            var db = "kiosk_test_" + Guid.NewGuid().ToString("N")[..12];
+            builder.ConfigureAppConfiguration(c => c.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:Provider"] = "Postgres",
+                ["ConnectionStrings:Kiosk"] = $"{pg};Database={db}",
+            }));
+        }
     }
 
     public record Fixture(HttpClient Machine, int MachineId, int StrictId, int AdultId);

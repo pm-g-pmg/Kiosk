@@ -1,6 +1,26 @@
 {
+  // Shown on the sign-in screen.
   "CafeName": "Internet Café",
-  "Launchers": [
-    { "Label": "Web browser", "Path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "Arguments": "--no-first-run" }
+
+  // Optional shortcut buttons on the session bar. Patrons can also use the normal Start menu.
+  "Launchers": [],
+
+  // After every session: close everything the patron opened and empty the folders below.
+  "CleanupOnSignOut": true,
+  "CleanupFolders": [
+    "%USERPROFILE%\\Downloads",
+    "%USERPROFILE%\\Desktop",
+    "%USERPROFILE%\\Documents",
+    "%USERPROFILE%\\Pictures",
+    "%USERPROFILE%\\Videos",
+    "%USERPROFILE%\\Music",
+    "%TEMP%",
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data",
+    "%APPDATA%\\Mozilla\\Firefox\\Profiles",
+    "%APPDATA%\\Microsoft\\Windows\\Recent"
   ]
+
+  // "KeepRunning": [...]  — override the list of processes never closed at sign-out
+  // (defaults are built in; include the Techloq client's tray process if it has one).
 }

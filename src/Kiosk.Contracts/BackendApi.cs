@@ -20,7 +20,12 @@ public sealed record MachineBootResponse(
     string MachineName,
     TechloqCredential DefaultProfile,
     int IdleTimeoutSeconds,
-    int ClosedStaleSessions);
+    int ClosedStaleSessions)
+{
+    /// <summary>Operator settings pushed to the agent (null from older backends = keep local value).</summary>
+    public int? IdleWarningSeconds { get; init; }
+    public int? NetworkLossGraceSeconds { get; init; }
+}
 
 public sealed record StartSessionRequest(string Username, string Password);
 
@@ -29,7 +34,11 @@ public sealed record StartSessionResponse(
     string DisplayName,
     TechloqCredential Profile,
     DateTimeOffset ExpiresAt,
-    int IdleTimeoutSeconds);
+    int IdleTimeoutSeconds)
+{
+    public int? IdleWarningSeconds { get; init; }
+    public int? NetworkLossGraceSeconds { get; init; }
+}
 
 public sealed record SwitchResultRequest(bool Success, string? Error);
 

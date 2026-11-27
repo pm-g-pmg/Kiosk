@@ -1,0 +1,56 @@
+# Café Kiosk backend — online deployment on any Docker host (VPS, cloud VM, NAS…).
+#   1. Point a DNS name (e.g. kiosk.mycafe.example) at this host; open ports 80 and 443.
+#   2. cp .env.example .env  and fill it in (see the comments there).
+#   3. docker compose up -d
+# Caddy obtains and renews the HTTPS certificate automatically (Let's Encrypt).
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: src/Kiosk.Backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__Provider: Postgres
+      ConnectionStrings__Kiosk: Host=db;Database=kiosk;Username=kiosk;Password=${POSTGRES_PASSWORD}
+      DataProtection__KeyStore: Database
+      DataProtection__CertificateBase64: ${KEYRING_CERT_BASE64}
+      DataProtection__CertificatePassword: ${KEYRING_CERT_PASSWORD}
+      Admin__InitialUsername: ${ADMIN_USERNAME:-}
+      Admin__InitialPassword: ${ADMIN_PASSWORD:-}
+      Admin__Require2FA: "true"
+      UseForwardedHeaders: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Not published: only reachable through Caddy.
+    expose: ["8080"]
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kiosk
+      POSTGRES_USER: kiosk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kiosk -d kiosk"]
+      interval: 5s
+      retries: 20
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      KIOSK_DOMAIN: ${KIOSK_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [backend]
+
+volumes:
+  db-data:
+  caddy-data:

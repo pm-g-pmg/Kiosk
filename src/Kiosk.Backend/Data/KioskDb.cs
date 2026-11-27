@@ -1,16 +1,19 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Kiosk.Backend.Data;
 
-public class KioskDb(DbContextOptions<KioskDb> options) : DbContext(options)
+public class KioskDb(DbContextOptions<KioskDb> options) : DbContext(options), IDataProtectionKeyContext
 {
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<Patron> Patrons => Set<Patron>();
     public DbSet<TechloqProfile> Profiles => Set<TechloqProfile>();
     public DbSet<Machine> Machines => Set<Machine>();
     public DbSet<SessionLog> Sessions => Set<SessionLog>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
+    public DbSet<KioskSettings> Settings => Set<KioskSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -30,5 +33,6 @@ public class KioskDb(DbContextOptions<KioskDb> options) : DbContext(options)
         b.Entity<SessionLog>().HasIndex(s => new { s.MachineId, s.EndedAt });
         b.Entity<SessionLog>().HasIndex(s => s.StartedAt);
         b.Entity<AuditEvent>().HasIndex(a => a.At);
+        b.Entity<KioskSettings>().Property(x => x.Id).ValueGeneratedNever();
     }
 }

@@ -29,6 +29,8 @@ These come from the brief. Each one shows how to close it with this codebase.
 
 ### 1. Contact Techloq about an official integration (primary recommendation)
 
+**Status: Techloq has been contacted.** Record their answer here.
+
 This is still the best path. The endpoint is unofficial and can change without notice. Ask about:
 
 - an official API or MDM integration;
@@ -82,6 +84,11 @@ The design is safe either way: the agent reverts on every start and re-asserts t
 
 ### 5. Decide the kiosk lockdown approach
 
-Shipped: the registry-policy lockdown plus optional per-user shell replacement (`deploy/lockdown.ps1`).
-Recommended for production on Enterprise/Education: add Shell Launcher v2 and AppLocker/WDAC. On
-Pro, consider a commercial kiosk shell, keeping `KioskClient.exe` as the sign-in UI.
+**Decided.** `deploy/lockdown.ps1` detects the Windows edition, because the café has a mix:
+
+- AppLocker is used on Enterprise/Education.
+- Software Restriction Policies are used on Home/Pro.
+
+Desktop mode is the default, so patrons can use any installed program. Shell mode is available for
+PCs that should run only listed programs. See SECURITY.md for the details. One thing to verify with
+Techloq: that it blocks web-based proxy and VPN sites, because program blocking can't stop those.

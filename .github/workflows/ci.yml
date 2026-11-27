@@ -21,3 +21,23 @@ jobs:
         with:
           name: cafe-kiosk
           path: publish/
+
+  postgres:
+    # Backend test suite against a real PostgreSQL (the recommended online database).
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: testpw
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet test tests/Kiosk.Backend.Tests
+        env:
+          KIOSK_TEST_PG: Host=localhost;Username=postgres;Password=testpw
