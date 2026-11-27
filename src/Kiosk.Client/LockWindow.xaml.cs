@@ -22,6 +22,7 @@ public partial class LockWindow : Window
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.Invoke(CoverAllScreens);
         Deactivated += (_, _) => { if (IsVisible) BringToFront(); };
         IsVisibleChanged += (_, _) => { if (IsVisible) ResetForm(); };
+        ContentRendered += (_, _) => EnsureFieldFocused();
         UserBox.TextChanged += (_, _) => ClearLocalMessage();
         PassBox.PasswordChanged += (_, _) => ClearLocalMessage();
     }
@@ -50,8 +51,17 @@ public partial class LockWindow : Window
     {
         PassBox.Clear();
         UserBox.Clear();
-        Activate();
         UserBox.Focus();
+    }
+
+    /// <summary>
+    /// Keystrokes must never go nowhere: if keyboard focus isn't in the form (e.g. right after the lock
+    /// screen appears, or another window briefly took it), put it in the right box.
+    /// </summary>
+    private void EnsureFieldFocused()
+    {
+        if (!IsVisible || !Form.IsEnabled || UserBox.IsKeyboardFocused || PassBox.IsKeyboardFocused) return;
+        if (UserBox.Text.Length > 0) PassBox.Focus(); else UserBox.Focus();
     }
 
     private void ShowLocalMessage(string text)
@@ -73,6 +83,7 @@ public partial class LockWindow : Window
         Activate();
         var h = new WindowInteropHelper(this).Handle;
         if (h != IntPtr.Zero) SetForegroundWindow(h);
+        EnsureFieldFocused();
     }
 
     private async void OnSignIn(object sender, RoutedEventArgs e)
