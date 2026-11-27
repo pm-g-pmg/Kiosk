@@ -14,7 +14,11 @@ public static class MachineAuth
 /// <summary>Techloq profile credential, released only to an authenticated machine agent.</summary>
 public sealed record TechloqCredential(int ProfileId, string Label, string UserName, string Password);
 
-public sealed record MachineBootRequest(string AgentVersion);
+public sealed record MachineBootRequest(string AgentVersion)
+{
+    /// <summary>"Techloq" or "Off" (pilot mode, no filter switching). Shown in the admin console.</summary>
+    public string? FilterMode { get; init; }
+}
 
 public sealed record MachineBootResponse(
     string MachineName,

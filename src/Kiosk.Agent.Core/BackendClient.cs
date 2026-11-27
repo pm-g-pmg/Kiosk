@@ -5,12 +5,12 @@ using Kiosk.Contracts;
 namespace Kiosk.Agent.Core;
 
 /// <summary>HTTP client for the backend's machine API. The HttpClient must have BaseAddress set.</summary>
-public sealed class BackendClient(HttpClient http, ISecretStore secrets) : IBackendClient
+public sealed class BackendClient(HttpClient http, ISecretStore secrets, AgentOptions? options = null) : IBackendClient
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public Task<MachineBootResponse> BootAsync(string agentVersion, CancellationToken ct) =>
-        SendAsync<MachineBootResponse>(HttpMethod.Post, "api/machine/boot", new MachineBootRequest(agentVersion), ct);
+        SendAsync<MachineBootResponse>(HttpMethod.Post, "api/machine/boot", new MachineBootRequest(agentVersion) { FilterMode = options?.FilterMode ?? "Techloq" }, ct);
 
     public Task<MachineBootResponse> GetConfigAsync(CancellationToken ct) =>
         SendAsync<MachineBootResponse>(HttpMethod.Get, "api/machine/config", null, ct);

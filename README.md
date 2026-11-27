@@ -68,6 +68,26 @@ It runs on a **single shared Windows account** and does not need Active Director
    files and browser data** (downloads, documents, cookies, saved logins, history), so the next patron
    on the shared account starts clean.
 
+## Try the kiosk in two minutes (demo mode)
+
+On any Windows 10/11 PC, with no server, no Techloq and nothing installed:
+
+1. Download the `cafe-kiosk` artifact from the latest CI run, or run `deploy\publish.ps1`.
+2. Run `Agent\KioskAgent.exe --demo` and leave its window open.
+3. Run `Client\KioskClient.exe`. The full-screen sign-in appears.
+4. Sign in with **`demo` / `demo`** (5-minute session) or **`short` / `short`** (1 minute, so you see
+   the time-up sign-out quickly).
+5. Sign out from the session bar. Closing the agent window leaves the kiosk locked on
+   "Connecting…", which is the fail-closed behaviour.
+
+To get out of the lock screen, stop `KioskClient.exe` from Task Manager.
+
+Demo mode **never deletes files**. The sign-out wipe only runs as the café account configured at
+install (`KioskUser`), so trying it on your own account is safe.
+
+CI runs this exact flow on a Windows machine on every push and keeps screenshots of each screen (the
+`kiosk-screenshots` artifact).
+
 ## Running the backend
 
 For production, including **running it online**, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The
@@ -137,6 +157,12 @@ authenticator app. Then:
 
    Put shortcuts you want to keep on `C:\Users\Public\Desktop`, because the café user's own Desktop
    is wiped after each session.
+
+**Pilot without filtering.** Until the Techloq side is finalised, set `"FilterMode": "Off"` in
+`Agent\appsettings.json` and restart the `KioskAgent` service. Everything else works for real: sign-in,
+time limits, idle sign-out, the wipe, and the audit log. The admin console marks those PCs
+**filtering OFF** and shows a dashboard warning. You still need one Techloq profile entry in the
+console, because PCs and patrons reference one; any placeholder values work.
 
 Agent settings (`Agent\appsettings.json`). These are rarely changed. Network-loss grace and the idle
 warning come from the console's Settings page and override the local values.

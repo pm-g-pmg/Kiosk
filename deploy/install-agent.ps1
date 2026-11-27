@@ -20,7 +20,7 @@ param(
   [Parameter(Mandatory)] [string] $BackendUrl,
   [string] $SourceDir = $PSScriptRoot,
   [string] $InstallDir = "$env:ProgramFiles\CafeKiosk",
-  [string] $KioskUser,
+  [Parameter(Mandatory)] [string] $KioskUser,   # the café's shared Windows account
   [switch] $Lockdown,
   [ValidateSet('Desktop', 'Shell')] [string] $Mode = 'Desktop',
   [string[]] $AllowPath = @(),
@@ -65,6 +65,12 @@ $cfg.Agent.BackendUrl = $BackendUrl
 $cfg.Agent.ClientExecutable = (Join-Path $InstallDir 'Client\KioskClient.exe')
 $cfg | ConvertTo-Json -Depth 10 | Set-Content $cfgPath -Encoding UTF8
 
+# Client config: record the café account. Sign-out cleanup only ever runs as this account.
+$clientCfg = Join-Path $InstallDir 'Client\client.json'
+$json = Get-Content $clientCfg -Raw
+$json = [regex]::Replace($json, '"KioskUser"\s*:\s*"[^"]*"', ('"KioskUser": "' + ($KioskUser -replace '["\\]', '') + '"'))
+Set-Content $clientCfg $json -Encoding UTF8
+
 $agentExe = Join-Path $InstallDir 'Agent\KioskAgent.exe'
 Write-Host ""
 Write-Host "Register this PC in the admin console (PCs > Register PC) and paste its machine key below."
@@ -83,7 +89,6 @@ Start-Service KioskAgent
 Write-Host "KioskAgent service started." -ForegroundColor Green
 
 if ($Lockdown) {
-  if (-not $KioskUser) { throw "-Lockdown requires -KioskUser (the shared café Windows account)." }
   & (Join-Path $PSScriptRoot 'lockdown.ps1') -KioskUser $KioskUser -ClientExe (Join-Path $InstallDir 'Client\KioskClient.exe') -Mode $Mode -AllowPath $AllowPath
 }
 

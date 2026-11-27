@@ -14,7 +14,8 @@
       <td>@m.DefaultProfile?.Label
         @if (m.DefaultProfile is not null && m.DefaultProfile.RestrictionLevel < Model.MaxLevel) { <span class="tag bad" title="Not the most-restrictive profile">not strictest</span> }
       </td>
-      <td>@if (!m.Enabled) { <span class="tag bad">disabled</span> } else if (online) { <span class="tag ok">online</span> } else { <span class="tag">offline</span> }</td>
+      <td>@if (!m.Enabled) { <span class="tag bad">disabled</span> } else if (online) { <span class="tag ok">online</span> } else { <span class="tag">offline</span> }
+        @if (string.Equals(m.FilterMode, "Off", StringComparison.OrdinalIgnoreCase)) { <span class="tag bad" title="Agent:FilterMode is Off on this PC">filtering OFF</span> }</td>
       <td>@Fmt.Ago(m.LastSeenAt)</td>
       <td class="muted">@m.AgentVersion</td>
       <td><a asp-page="Edit" asp-route-id="@m.Id">Edit</a></td>

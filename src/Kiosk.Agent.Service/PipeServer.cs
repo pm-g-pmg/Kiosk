@@ -16,7 +16,13 @@ namespace Kiosk.Agent.Service;
 /// their own assigned profile), sign out, or keep their own session from idling (still bounded by the
 /// server-side time limit).
 /// </summary>
-public sealed class PipeServer(SessionManager sessions, ILogger<PipeServer> log) : BackgroundService
+public sealed class PipeServerOptions
+{
+    /// <summary>Demo/tests only: also grant the account running the agent (it may not be "interactive").</summary>
+    public bool AllowCurrentUser { get; init; }
+}
+
+public sealed class PipeServer(SessionManager sessions, PipeServerOptions options, ILogger<PipeServer> log) : BackgroundService
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -30,16 +36,17 @@ public sealed class PipeServer(SessionManager sessions, ILogger<PipeServer> log)
         var handlers = new List<Task>();
         while (!ct.IsCancellationRequested)
         {
-            NamedPipeServerStream pipe;
+            NamedPipeServerStream? pipe = null;
             try
             {
                 pipe = NamedPipeServerStreamAcl.Create(AgentPipe.PipeName, PipeDirection.InOut, MaxInstances,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 4096, 4096, CreateSecurity());
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 4096, 4096, CreateSecurity(options.AllowCurrentUser));
                 await pipe.WaitForConnectionAsync(ct);
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) { pipe?.Dispose(); break; }
             catch (IOException ex)
             {
+                pipe?.Dispose();
                 // All instances busy; wait and retry.
                 log.LogDebug(ex, "Pipe create/connect failed");
                 await Task.Delay(500, ct).ContinueWith(_ => { });
@@ -94,9 +101,11 @@ public sealed class PipeServer(SessionManager sessions, ILogger<PipeServer> log)
         }
     }
 
-    private static PipeSecurity CreateSecurity()
+    private static PipeSecurity CreateSecurity(bool allowCurrentUser)
     {
         var sec = new PipeSecurity();
+        if (allowCurrentUser)
+            sec.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.ReadWrite, AccessControlType.Allow));
         sec.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
             PipeAccessRights.FullControl, AccessControlType.Allow));
         sec.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),

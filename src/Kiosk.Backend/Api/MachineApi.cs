@@ -18,7 +18,7 @@ public static class MachineApi
             .DisableAntiforgery();
 
         g.MapPost("/boot", async (HttpContext ctx, MachineBootRequest req, SessionService svc) =>
-            Results.Ok(await svc.BootAsync(M(ctx), req.AgentVersion ?? "unknown")));
+            Results.Ok(await svc.BootAsync(M(ctx), req.AgentVersion ?? "unknown", req.FilterMode)));
 
         g.MapGet("/config", async (HttpContext ctx, SessionService svc) =>
             Results.Ok(await svc.ConfigAsync(M(ctx))));

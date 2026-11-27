@@ -4,6 +4,14 @@ using Kiosk.Agent.Service;
 using Kiosk.Contracts;
 using Microsoft.Extensions.Options;
 
+// ---- Demo mode: try the kiosk on any Windows PC, no server, no filter -----------------------------
+//   KioskAgent.exe --demo                   then start KioskClient.exe; sign in with demo / demo
+if (args.Contains("--demo"))
+{
+    await DemoHost.RunAsync(args);
+    return 0;
+}
+
 // ---- Admin command-line tools (run from an elevated prompt) -------------------------------------
 //   KioskAgent.exe --set-machine-key        read the machine key from stdin and store it (DPAPI, admin-only ACL)
 //   KioskAgent.exe --probe-techloq          interactive: send one switch request and print the full response
@@ -30,8 +38,11 @@ builder.Services.AddSingleton(agentOptions);
 builder.Services.AddSingleton(Options.Create(agentOptions));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ISecretStore>(_ => new DpapiSecretStore());
-builder.Services.AddHttpClient<ITechloqSwitcher, TechloqSwitcher>()
-    .ConfigurePrimaryHttpMessageHandler(TechloqSwitcher.CreateHandler);
+if (agentOptions.FilteringOff)
+    builder.Services.AddSingleton<ITechloqSwitcher, NoFilterSwitcher>();
+else
+    builder.Services.AddHttpClient<ITechloqSwitcher, TechloqSwitcher>()
+        .ConfigurePrimaryHttpMessageHandler(TechloqSwitcher.CreateHandler);
 builder.Services.AddHttpClient<IBackendClient, BackendClient>(c =>
 {
     c.BaseAddress = new Uri(backendUri.ToString().TrimEnd('/') + "/");
@@ -46,6 +57,7 @@ builder.Services.AddSingleton(sp => new SessionManager(
     sp.GetRequiredService<ILogger<SessionManager>>(),
     Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "dev"));
 builder.Services.AddHostedService<AgentWorker>();
+builder.Services.AddSingleton(new PipeServerOptions());
 builder.Services.AddHostedService<PipeServer>();
 builder.Services.AddHostedService<ClientLauncher>();
 

@@ -25,6 +25,9 @@ public class IndexModel(KioskDb db, Kiosk.Backend.Hosting.KeyRingStatus keyRing,
         FailedToday = await db.AuditEvents.CountAsync(a => a.Action == "signin.failed" && a.At > since);
         var switchFails = await db.AuditEvents.CountAsync(a => a.Action == "switch.failed" && a.At > since);
         if (switchFails > 0) Warnings.Add($"{switchFails} Techloq profile switch failure(s) in the last 24 h — see the audit log.");
+        var unfiltered = await db.Machines.Where(m => m.FilterMode == "Off" || m.FilterMode == "off").Select(m => m.Name).ToListAsync();
+        if (unfiltered.Count > 0)
+            Warnings.Add($"Filtering is OFF (pilot mode) on: {string.Join(", ", unfiltered)}. Patrons there are not filtered.");
         if (!keyRing.IsProtected)
             Warnings.Add("The encryption key for Techloq passwords is not itself protected. Configure a key-ring certificate, " +
                           "Azure Key Vault or Windows DPAPI (see docs/DEPLOYMENT.md).");

@@ -29,7 +29,15 @@ public partial class App : Application
         _single = new Mutex(true, @"Local\CafeKiosk.Client", out var created);
         if (!created) { Shutdown(); return; }
 
-        DispatcherUnhandledException += (_, ex) => { ex.Handled = true; ShowLocked("Something went wrong. Please wait…"); };
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            ex.Handled = true;
+            ClientLog.Write("Unhandled UI error: " + ex.Exception);
+            ShowLocked("Something went wrong. Please wait…");
+        };
+        ClientLog.Write($"Kiosk client started as '{Environment.UserName}'.");
+        if (!SessionCleanup.IsAllowedFor(Config, Environment.UserName))
+            ClientLog.Write("Sign-out cleanup is DISABLED here (not running as the configured KioskUser).");
 
         try { _keys = new KeyboardBlocker { Enabled = true }; } catch { /* hook unavailable; policies still apply */ }
         _lock = new LockWindow(this);
@@ -103,6 +111,7 @@ public partial class App : Application
             _startupCleanupDone = true;
             CloseLaunchedApps();
             SessionCleanup.Run(Config, started);
+            try { Clipboard.Clear(); } catch { }
         }
         else if (!_startupCleanupDone)
         {

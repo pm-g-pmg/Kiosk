@@ -56,18 +56,21 @@ public partial class LockWindow : Window
         _busy = true;
         Form.IsEnabled = false;
         StatusText.Text = "Signing in…";
+        var success = false;
         try
         {
             var resp = await _app.SignInAsync(user, pass);
             PassBox.Clear();
             if (resp is null) StatusText.Text = "Can't reach the kiosk service. Please ask the front desk.";
             else if (!resp.Ok) StatusText.Text = resp.Message ?? "Sign-in failed.";
-            else UserBox.Clear();
+            else { UserBox.Clear(); success = true; }
         }
         finally
         {
             _busy = false;
             Form.IsEnabled = true;
+            // Disabling the form drops keyboard focus; put the patron straight back in the password box.
+            if (!success) { Activate(); PassBox.Focus(); }
         }
     }
 

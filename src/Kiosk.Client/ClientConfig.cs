@@ -18,6 +18,12 @@ public sealed class ClientConfig
     /// <summary>Optional shortcut buttons on the session bar (patrons can also use the normal Start menu).</summary>
     public List<LauncherEntry> Launchers { get; set; } = [];
 
+    /// <summary>
+    /// The café's shared Windows account (set by install-agent.ps1). Sign-out cleanup ONLY runs when the
+    /// kiosk is running as this account — never on anyone else's.
+    /// </summary>
+    public string KioskUser { get; set; } = "";
+
     /// <summary>On sign-out: close everything the patron started and empty the folders below.</summary>
     public bool CleanupOnSignOut { get; set; } = true;
 

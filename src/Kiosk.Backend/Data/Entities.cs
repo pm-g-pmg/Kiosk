@@ -52,6 +52,8 @@ public class Machine
     public bool Enabled { get; set; } = true;
     public DateTimeOffset? LastSeenAt { get; set; }
     [MaxLength(50)] public string? AgentVersion { get; set; }
+    /// <summary>As reported by the agent at start-up: "Techloq", or "Off" in pilot mode (no filtering).</summary>
+    [MaxLength(20)] public string? FilterMode { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 

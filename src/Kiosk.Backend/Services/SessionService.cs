@@ -20,7 +20,7 @@ public sealed class SessionService(
     SettingsService settings)
 {
 
-    public async Task<MachineBootResponse> BootAsync(Machine machine, string agentVersion)
+    public async Task<MachineBootResponse> BootAsync(Machine machine, string agentVersion, string? filterMode = null)
     {
         var now = clock.GetUtcNow();
         // The agent just (re)started and has already reverted to the default profile,
@@ -29,7 +29,8 @@ public sealed class SessionService(
         foreach (var s in open) { s.EndedAt = now; s.EndReason = "agent_restart"; }
         machine.AgentVersion = agentVersion.Length > 50 ? agentVersion[..50] : agentVersion;
         machine.LastSeenAt = now;
-        audit.Add($"machine:{machine.Id}", "machine.boot", $"{machine.Name}; closed {open.Count} open session(s); agent {agentVersion}");
+        machine.FilterMode = filterMode is null ? null : (filterMode.Length > 20 ? filterMode[..20] : filterMode);
+        audit.Add($"machine:{machine.Id}", "machine.boot", $"{machine.Name}; closed {open.Count} open session(s); agent {agentVersion}; filter {filterMode ?? "?"}");
         var cred = await DefaultCredentialAsync(machine);
         await db.SaveChangesAsync();
         return await ConfigResponseAsync(machine, cred, open.Count);

@@ -283,3 +283,35 @@ public class ServerSettingsTests
         Assert.Equal(r.SessionStartedAt, after.SessionStartedAt); // the UI cleans up this session
     }
 }
+
+public class DemoModeTests
+{
+    [Fact]
+    public async Task Demo_agent_runs_a_full_session_without_server_or_filter()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 27, 10, 0, 0, TimeSpan.Zero));
+        var sm = new SessionManager(new DemoBackend(clock), new NoFilterSwitcher(NullLogger<NoFilterSwitcher>.Instance),
+            new MemorySecretStore(), clock, new AgentOptions { FilterMode = "Off" }, NullLogger<SessionManager>.Instance);
+        await sm.InitializeAsync(default);
+        Assert.Equal(KioskState.Locked, sm.State);
+
+        var bad = await sm.HandleAsync(new AgentRequest(AgentRequestType.SignIn, "demo", "nope"), default);
+        Assert.Equal("Incorrect username or password.", bad.Message);
+
+        var ok = await sm.HandleAsync(new AgentRequest(AgentRequestType.SignIn, "short", "short"), default);
+        Assert.Equal(KioskState.Active, ok.State);
+        for (var i = 0; i < 40; i++)
+        {
+            clock.Advance(TimeSpan.FromSeconds(2));
+            await sm.HandleAsync(new AgentRequest(AgentRequestType.Heartbeat, IdleSeconds: 0), default);
+            await sm.TickAsync(default);
+        }
+        var after = await sm.HandleAsync(new AgentRequest(AgentRequestType.Status), default);
+        Assert.Equal(KioskState.Locked, after.State);          // 1-minute demo session timed out
+        Assert.Equal("Your session time is up.", after.Message);
+    }
+
+    [Fact]
+    public void Filter_mode_off_is_recognised() =>
+        Assert.True(new AgentOptions { FilterMode = "off" }.FilteringOff);
+}

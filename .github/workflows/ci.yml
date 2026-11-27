@@ -21,6 +21,14 @@ jobs:
         with:
           name: cafe-kiosk
           path: publish/
+      - name: Kiosk UI smoke test (demo mode, real lock screen, screenshots)
+        shell: pwsh
+        run: ./deploy/ci/ui-smoke.ps1 -Publish publish -Out screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kiosk-screenshots
+          path: screenshots/
 
   postgres:
     # Backend test suite against a real PostgreSQL (the recommended online database).

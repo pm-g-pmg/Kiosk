@@ -11,6 +11,15 @@ public sealed class AgentOptions
     /// <summary>Backend base URL, e.g. https://kiosk.example.com/ (must be https in production).</summary>
     public string BackendUrl { get; set; } = "";
 
+    /// <summary>
+    /// "Techloq" (default): switch the Techloq profile on sign-in / revert.
+    /// "Off": pilot mode — the kiosk works fully (sign-in, time limits, idle, cleanup, audit) but no
+    /// filter profile is switched. The admin console flags every PC running like this.
+    /// </summary>
+    public string FilterMode { get; set; } = "Techloq";
+
+    public bool FilteringOff => string.Equals(FilterMode, "Off", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The reverse-engineered Techloq switch endpoint.</summary>
     public string TechloqLoginUrl { get; set; } = "https://filter.techloq.com/api/session/login";
     /// <summary>Optional Techloq logout endpoint (not yet captured). If set, it's called before reverting.</summary>

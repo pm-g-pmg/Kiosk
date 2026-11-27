@@ -5,6 +5,10 @@
   // Optional shortcut buttons on the session bar. Patrons can also use the normal Start menu.
   "Launchers": [],
 
+  // The café's shared Windows account (install-agent.ps1 fills this in). The cleanup below ONLY
+  // runs when the kiosk runs as this account, so it never wipes anyone else's files.
+  "KioskUser": "",
+
   // After every session: close everything the patron opened and empty the folders below.
   "CleanupOnSignOut": true,
   "CleanupFolders": [
