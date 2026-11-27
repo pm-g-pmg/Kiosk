@@ -5,7 +5,7 @@
         SizeToContent="WidthAndHeight" Background="{StaticResource Panel}" Foreground="{StaticResource Fg}">
   <StackPanel Margin="12,8">
     <StackPanel Orientation="Horizontal">
-      <TextBlock x:Name="NameText" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+      <TextBlock x:Name="NameText" AutomationProperties.AutomationId="NameText" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0"/>
       <TextBlock x:Name="TimeText" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,14,0"/>
       <ItemsControl x:Name="Launchers">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

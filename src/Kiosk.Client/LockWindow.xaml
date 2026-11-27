@@ -17,7 +17,7 @@
           <PasswordBox x:Name="PassBox" />
           <Button x:Name="SignInButton" Content="Sign in" IsDefault="True" Click="OnSignIn" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
         </StackPanel>
-        <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="15" Margin="0,18,0,0" Foreground="{StaticResource Warn}"/>
+        <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="StatusText" TextWrapping="Wrap" FontSize="15" Margin="0,18,0,0" Foreground="{StaticResource Warn}"/>
       </StackPanel>
     </Border>
     <TextBlock Text="This computer is filtered. Activity is logged." Foreground="{StaticResource Muted}"

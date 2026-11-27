@@ -40,7 +40,8 @@ public partial class SessionBar : Window
         var idle = NativeMethods.IdleSeconds();
         if (r.IdleWarningSeconds is int w && r.IdleTimeoutSeconds is int t && idle >= w)
             warn = $"Are you still there? You'll be signed out in {Math.Max(0, t - idle)} s. Move the mouse to stay signed in.";
-        else if (r.ExpiresAt is { } e && e - DateTimeOffset.UtcNow < TimeSpan.FromMinutes(5))
+        else if (r.ExpiresAt is { } e && e - DateTimeOffset.UtcNow < TimeSpan.FromMinutes(5)
+                 && !(r.SessionStartedAt is { } st && DateTimeOffset.UtcNow - st < TimeSpan.FromMinutes(1)))
             warn = "Less than 5 minutes left. Save your work.";
         WarnText.Text = warn ?? "";
         WarnText.Visibility = warn is null ? Visibility.Collapsed : Visibility.Visible;

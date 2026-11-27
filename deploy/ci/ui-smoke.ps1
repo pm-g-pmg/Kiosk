@@ -4,7 +4,7 @@
 #>
 param([string] $Publish = 'publish', [string] $Out = 'screenshots')
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 
@@ -34,6 +34,19 @@ function Expect($resp, [string] $state, [string] $what) {
   Write-Host "OK  $what -> $state $($resp.message)"
 }
 
+# Reads what is actually on screen, via Windows UI Automation (AutomationId set in the XAML).
+function Ui-Text([string] $id) {
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+  $el = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  if ($el) { return $el.Current.Name } else { return $null }
+}
+
+function Expect-Ui([string] $id, [string] $text, [string] $what) {
+  $actual = Ui-Text $id
+  if ($actual -ne $text) { throw "$what : on-screen '$id' shows '$actual', expected '$text'" }
+  Write-Host "OK  $what -> on screen: '$actual'"
+}
+
 function Type-Keys([string] $keys) { [System.Windows.Forms.SendKeys]::SendWait($keys); Start-Sleep -Milliseconds 300 }
 
 $agentExe = Join-Path $Publish 'Agent\KioskAgent.exe'
@@ -52,9 +65,10 @@ try {
 
   # Wrong password through the real form: username box has focus on start.
   Type-Keys 'demo{TAB}wrong{ENTER}'
-  Start-Sleep 3
+  Start-Sleep 3   # several 1-second status refreshes: the error must survive them
   Shot '2-wrong-password'
   Expect (Agent '{"type":"Status"}') 'Locked' 'wrong password refused'
+  Expect-Ui 'StatusText' 'Incorrect username or password.' 'error shown to the patron'
 
   # Focus must be back in the password box after the error.
   Type-Keys 'demo{ENTER}'
@@ -63,6 +77,7 @@ try {
   $st = Agent '{"type":"Status"}'
   Expect $st 'Active' 'signed in through the lock screen'
   if ($st.displayName -ne 'Demo patron') { throw "unexpected display name $($st.displayName)" }
+  Expect-Ui 'NameText' 'Demo patron' 'session bar shows the patron'
 
   Start-Sleep 5   # UI keeps heartbeating; session must stay active
   Expect (Agent '{"type":"Status"}') 'Active' 'session stays active while UI heartbeats'
@@ -70,12 +85,14 @@ try {
   Expect (Agent '{"type":"SignOut"}') 'Locked' 'sign-out'
   Start-Sleep 3
   Shot '4-signed-out'
+  Expect-Ui 'StatusText' 'You have been signed out.' 'sign-out message shown'
 
   # Fail closed: kill the agent; the UI must stay locked ("Connecting…").
   Stop-Process -Id $agent.Id -Force
   Start-Sleep 6
   if ($client.HasExited) { throw "KioskClient exited after the agent was killed" }
   Shot '5-agent-down'
+  Expect-Ui 'StatusText' ("Connecting to the kiosk service" + [char]0x2026) 'fail-closed message shown'
   Write-Host "UI smoke test passed."
 }
 finally {
